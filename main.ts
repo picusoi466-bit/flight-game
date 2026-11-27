@@ -4,7 +4,9 @@
 // browser loads offline (game/index.html and its ES modules, no library and
 // no network request). You fly a plane in chase view over fields, sea and
 // islands, a river, a lit city and a mountain ridge, through 8 glowing
-// target rings, then land on runway 27 at sunset. The program hands it in:
+// target rings, then land on runway 27 at sunset. Three real screenshots of
+// the game (start, mid-flight through a ring, landing) sit in screenshots/.
+// The program hands it in:
 // it copies game/ and screenshots/ from beside this file to /output and
 // writes /output/dossier.json, the summary the judge reads, with the
 // vendored make.fun library. Leave vendor/makefun-game.ts as it is: the
