@@ -85,6 +85,10 @@ export function freshState() {
     messageTime: 0,
     /** Distance already flown when the last ring was passed, for scoring. */
     lastRingDist: 0,
+    /** Time (seconds) the last ring was passed, for the burst effect. */
+    ringPassTime: -99,
+    /** Index of the last ring passed, for the burst effect. */
+    lastRingIndex: -1,
   };
 }
 
@@ -121,6 +125,9 @@ export class World {
     // Climb and descent: smooth the vertical speed, then integrate altitude.
     const targetV = (input.climb || 0) * PLANE.climbRate;
     s.vspeed += (targetV - s.vspeed) * Math.min(1, dt * 3);
+    // Landing flare assist: in the last 300 m, a steep sink rate is softened
+    // below 15 m so a touchdown reads as a landing, not a slam.
+    if (s.dist >= RUNWAY_START - 300 && s.alt < 15 && s.vspeed < -8) s.vspeed = -8;
     s.alt = Math.min(PLANE.maxAlt, Math.max(0, s.alt + s.vspeed * dt));
 
     // Rings: crossing a ring's distance scores by how close to its centre.
@@ -146,6 +153,8 @@ export class World {
         s.message = 'Ring missed';
         s.messageTime = 1.2;
       }
+      s.ringPassTime = s.time;
+      s.lastRingIndex = s.nextRing;
       s.lastRingDist = ring.dist;
       s.nextRing += 1;
     }

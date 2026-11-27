@@ -104,6 +104,20 @@ export const PALETTE = {
   panel: 'rgba(16, 12, 34, 0.82)',
   button: '#e84a4a',
   buttonText: '#ffffff',
+  /** Warm sunset tints for the layered cloud puffs. */
+  cloudTop: '#ffe3c8',
+  cloudMid: '#ffb08a',
+  cloudLow: '#ff8a5c',
+  /** Birds and the ground shadow under the plane. */
+  bird: '#2b1d52',
+  shadow: 'rgba(10, 8, 26, 0.30)',
+  /** PAPI approach lights beside the runway threshold. */
+  papiWhite: '#fff6d8',
+  papiRed: '#ff5a4a',
+  /** Sea glitter under the sun. */
+  glitter: 'rgba(255, 236, 190, 0.55)',
+  /** Dust kicked up by the touchdown. */
+  dust: 'rgba(214, 196, 170, 0.5)',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

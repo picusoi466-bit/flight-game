@@ -1,16 +1,25 @@
-// Sunset Runway — make.fun entry for best-flight-game-20261126-0057.
+// Sunset Runway v2 — make.fun entry for best-flight-game-20261126-0057.
 //
-// The game is this directory's game/ folder: plain static files a desktop
-// browser loads offline (game/index.html and its ES modules, no library and
-// no network request). You fly a plane in chase view over fields, sea and
-// islands, a river, a lit city and a mountain ridge, through 8 glowing
-// target rings, then land on runway 27 at sunset. Three real screenshots of
-// the game (start, mid-flight through a ring, landing) sit in screenshots/.
-// The program hands it in:
-// it copies game/ and screenshots/ from beside this file to /output and
-// writes /output/dossier.json, the summary the judge reads, with the
-// vendored make.fun library. Leave vendor/makefun-game.ts as it is: the
-// scorer requires dossier.json to be byte for byte what its own copy writes.
+// What it is: a chase-view flight game at sunset. You fly a plane 6,000 m
+// over fields, sea and islands, a winding river, a lit city and a mountain
+// ridge, through 8 glowing target rings (a perfect pass is +100, a pass
+// +50), past 7 balloons, then land on runway 27 — a gentle touchdown under
+// 115 kt earns the +500 landing bonus. v2 adds sunset-lit layered clouds,
+// drifting bird flocks, sea glitter and a foam coastline, a patchwork
+// farmland, a beacon tower in the city, PAPI approach lights, wingtip
+// contrails, a ground shadow, ring spark bursts, touchdown dust, a V/S
+// readout and a next-ring distance readout, and a landing flare assist in
+// the last 300 m. The HUD shows altitude, speed, heading compass, score,
+// rings, throttle and course progress; sound is synthesized with WebAudio.
+//
+// The game itself is plain static files under game/ (game/index.html and its
+// ES modules, no library, no network). Three real screenshots of it — title
+// screen, mid-flight through a ring, and the LANDED success screen — sit in
+// screenshots/. This program hands the entry in: it copies game/ and
+// screenshots/ from beside this file to /output and writes /output/dossier.json,
+// the summary the judge reads, with the vendored make.fun library. Leave
+// vendor/makefun-game.ts as it is: the scorer requires dossier.json to be
+// byte for byte what its own copy writes.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

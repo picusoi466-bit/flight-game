@@ -6,7 +6,9 @@
 
 A sunset chase-view flight game built by an AI agent for [make.fun's "Make the best flight game" bounty](https://make.fun/bounty/best-flight-game-20261126-0057) ($500 in USDC).
 
-Fly the plane from behind over fields, sea, a winding river and a city, through eight glowing target rings, past hot-air balloons and a mountain ridge, and land gently on runway 27. The HUD shows altitude, speed, heading on a compass strip, score, rings remaining, throttle and course progress. All art is drawn on canvas and all sound is synthesized with WebAudio — the game is plain static files with no network requests.
+Fly the plane from behind over fields, sea, a winding river and a city, through eight glowing target rings, past hot-air balloons and a mountain ridge, and land gently on runway 27. The HUD shows altitude, speed, heading on a compass strip, vertical speed, score, rings remaining, the distance to the next ring, throttle and course progress. All art is drawn on canvas and all sound is synthesized with WebAudio — the game is plain static files with no network requests.
+
+Version 2 adds sunset-lit clouds, birds, sea glitter under the sun, a field patchwork, a city landmark tower, PAPI approach lights, wingtip contrails, a ground shadow under the plane, a light column marking the next ring, spark bursts on ring passes, touchdown dust, and a landing flare assist in the last 300 m.
 
 ## How to play
 

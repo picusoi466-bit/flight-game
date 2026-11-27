@@ -69,6 +69,17 @@ export class Renderer {
         h: 14 + rng() * 42,
       });
     }
+    // Birds: fixed seeded flocks that drift across the sky as you fly.
+    this.birds = [];
+    for (let i = 0; i < 9; i += 1) {
+      this.birds.push({
+        dist: 400 + rng() * 5600,
+        x: (rng() - 0.5) * 320,
+        alt: 200 + rng() * 90,
+        size: 5 + rng() * 5,
+        phase: rng() * 6.28,
+      });
+    }
     this.ridgeFar = makeNoise(11);
     this.ridgeNear = makeNoise(47);
     this.riverNoise = makeNoise(83);
@@ -93,6 +104,7 @@ export class Renderer {
     this.drawIslands(ctx, state);
     this.drawPeaks(ctx, state);
     this.drawClouds(ctx, state);
+    this.drawBirds(ctx, state, time);
     this.drawBalloons(ctx, state);
     this.drawRings(ctx, state, time);
     this.drawPlane(ctx, state, time);
@@ -111,15 +123,16 @@ export class Renderer {
     g.addColorStop(1, PALETTE.skyLow);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, FIELD.width, FIELD.horizonY + 40);
-    // Sun, low over the horizon, with a warm glow.
+    // Sun, low over the horizon, with a wide warm glow.
     const sunX = 1000;
     const sunY = 300;
-    const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 150);
-    glow.addColorStop(0, 'rgba(255, 217, 160, 0.9)');
-    glow.addColorStop(0.35, 'rgba(255, 170, 110, 0.35)');
+    const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 210);
+    glow.addColorStop(0, 'rgba(255, 217, 160, 0.95)');
+    glow.addColorStop(0.3, 'rgba(255, 170, 110, 0.45)');
+    glow.addColorStop(0.65, 'rgba(255, 140, 90, 0.18)');
     glow.addColorStop(1, 'rgba(255, 170, 110, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(sunX - 150, sunY - 150, 300, 300);
+    ctx.fillRect(sunX - 210, sunY - 210, 420, 420);
     ctx.fillStyle = PALETTE.sunCore;
     ctx.beginPath();
     ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
@@ -181,6 +194,43 @@ export class Renderer {
       const yTop = groundY(zFar);
       const yBot = groundY(zNear);
       ctx.fillRect(0, yTop, FIELD.width, Math.max(1, yBot - yTop));
+      // Field patchwork: the band is split into lateral segments whose shade
+      // depends on the ground already flown over, so the farmland reads as a
+      // quilt of fields instead of flat stripes.
+      if (zone === 'fields') {
+        const seg = Math.floor((state.dist + zFar) / 420);
+        for (let k = 0; k < 5; k += 1) {
+          const shade = ((seg * 7 + k * 13 + b) % 3 === 0) ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)';
+          ctx.fillStyle = shade;
+          ctx.fillRect(k * (FIELD.width / 5), yTop, FIELD.width / 5, Math.max(1, yBot - yTop));
+        }
+      }
+      // Sea glitter: a column of bright dashes under the sun on sea bands.
+      if (zone === 'sea') {
+        ctx.fillStyle = PALETTE.glitter;
+        for (let i = 0; i < 14; i += 1) {
+          const gx = 1000 + ((i * 137) % 340) - 170;
+          const gy = yTop + ((i * 53) % Math.max(1, Math.round(yBot - yTop)));
+          const gw = 8 + ((i * 29) % 22);
+          ctx.globalAlpha = 0.25 + ((i * 31) % 10) / 30;
+          ctx.fillRect(gx, gy, gw, 2);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    // Coastline foam where the fields meet the sea.
+    const zCoast = 1500 - state.dist;
+    if (zCoast > 0 && zCoast < 1600) {
+      const cy = groundY(zCoast);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let sx = 0; sx <= FIELD.width; sx += 24) {
+        const wy = cy + Math.sin((sx + state.dist) * 0.02) * 3;
+        if (sx === 0) ctx.moveTo(sx, wy);
+        else ctx.lineTo(sx, wy);
+      }
+      ctx.stroke();
     }
     // The river winds across the ground while the course is over it.
     if (state.dist > 2100 && state.dist < 4600) {
@@ -194,14 +244,8 @@ export class Renderer {
       }
       ctx.stroke();
     }
-    // Field patchwork: faint full-width bands over the farmland.
-    if (zoneAt(state.dist) === 'fields') {
-      for (let i = 0; i < 5; i += 1) {
-        ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.05)';
-        const y = 470 + i * 48;
-        ctx.fillRect(0, y, FIELD.width, 22);
-      }
-    }
+    // (Field patchwork is drawn per band above, so the farmland reads as a
+    // quilt rather than flat stripes.)
   }
 
   drawRunway(ctx, state) {
@@ -247,6 +291,19 @@ export class Renderer {
         ctx.textAlign = 'center';
         ctx.fillText('27', thr.x, thr.y + 8);
       }
+      // PAPI approach lights: four lights beside the threshold that show
+      // whether the plane is high (white), low (red) or on the glide path.
+      const ideal = thrZ * 0.052;
+      const high = state.alt > ideal + 12;
+      const low = state.alt < ideal - 12;
+      for (let i = 0; i < 4; i += 1) {
+        const p = project(state, thrZ, -RUNWAY_HALF - 4 - i * 3.2, 0.5);
+        const r = Math.max(2.5, 4 * p.scale);
+        ctx.fillStyle = (high || (!low && i < 2)) ? PALETTE.papiWhite : PALETTE.papiRed;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -268,6 +325,26 @@ export class Renderer {
           }
         }
       }
+    }
+    // Landmark tower with a red beacon, the city's tallest shape.
+    const tz = 4050 - state.dist;
+    if (tz > 40 && tz < 1500) {
+      const p = project(state, tz, -55, 0);
+      const w = Math.max(3, 14 * p.scale);
+      const h = Math.max(6, 95 * p.scale);
+      ctx.fillStyle = '#6a5f7a';
+      ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+      ctx.fillStyle = '#8a7f9a';
+      ctx.beginPath();
+      ctx.moveTo(p.x - w / 4, p.y - h);
+      ctx.lineTo(p.x, p.y - h - Math.max(6, 18 * p.scale));
+      ctx.lineTo(p.x + w / 4, p.y - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PALETTE.papiRed;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - h - Math.max(6, 18 * p.scale), Math.max(2, 3 * p.scale), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -313,19 +390,47 @@ export class Renderer {
   }
 
   drawClouds(ctx, state) {
-    ctx.fillStyle = PALETTE.cloud;
+    // Sunset-lit clouds: each puff is three warm layers, lit from above by
+    // the sun and orange underneath, so they read as dusk clouds, not grey.
     for (const c of this.clouds) {
       const z = ((c.dist - state.dist) % 9000 + 9000) % 9000;
       if (z < 60 || z > 4000) continue;
       const p = project(state, z, c.x, c.alt);
       const s = c.size * p.scale;
       if (s < 4) continue;
-      ctx.globalAlpha = 0.5;
+      const puff = (dx, dy, w, h, color, alpha) => {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(p.x + dx * s, p.y + dy * s, w * s, h * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      puff(0, 0, 1, 0.36, PALETTE.cloudTop, 0.55);
+      puff(-0.5, 0.08, 0.6, 0.28, PALETTE.cloudTop, 0.5);
+      puff(0.5, 0.06, 0.65, 0.3, PALETTE.cloudMid, 0.45);
+      puff(0, 0.16, 0.9, 0.2, PALETTE.cloudLow, 0.35);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  drawBirds(ctx, state, time) {
+    // Small flocks crossing the sky: two strokes that flap with time.
+    ctx.strokeStyle = PALETTE.bird;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.8;
+    for (let i = 0; i < this.birds.length; i += 1) {
+      const b = this.birds[i];
+      const z = ((b.dist - state.dist) % 6000 + 6000) % 6000;
+      if (z < 100 || z > 2600) continue;
+      const p = project(state, z, b.x, b.alt);
+      const s = Math.max(2, b.size * p.scale);
+      if (s < 2) continue;
+      const flap = Math.sin(time * 6 + b.phase) * s * 0.5;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, s, s * 0.36, 0, 0, Math.PI * 2);
-      ctx.ellipse(p.x - s * 0.5, p.y + s * 0.08, s * 0.6, s * 0.28, 0, 0, Math.PI * 2);
-      ctx.ellipse(p.x + s * 0.5, p.y + s * 0.06, s * 0.65, s * 0.3, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(p.x - s, p.y - flap);
+      ctx.lineTo(p.x, p.y);
+      ctx.lineTo(p.x + s, p.y - flap);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
@@ -391,6 +496,28 @@ export class Renderer {
         ctx.lineTo(p.x + 10, cy - 4);
         ctx.closePath();
         ctx.fill();
+        // A column of light rising from the next ring, visible from far off.
+        ctx.fillStyle = 'rgba(255, 210, 63, 0.08)';
+        ctx.fillRect(p.x - Math.max(2, r * 0.12), p.y - r - 80 * p.scale, Math.max(4, r * 0.24), 80 * p.scale);
+      }
+    }
+    // Burst of sparks where the last ring was passed, fading over 0.9 s.
+    if (state.lastRingIndex >= 0 && state.time - state.ringPassTime < 0.9) {
+      const ring = RINGS[state.lastRingIndex];
+      const z = ring.dist - state.dist;
+      if (z > -40 && z < 1600) {
+        const p = project(state, z, ring.x, ring.alt);
+        const age = state.time - state.ringPassTime;
+        const spread = (age / 0.9) * ring.radius * p.scale * 1.6;
+        ctx.fillStyle = PALETTE.ring;
+        ctx.globalAlpha = 1 - age / 0.9;
+        for (let k = 0; k < 10; k += 1) {
+          const a = (k / 10) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(p.x + Math.cos(a) * spread, p.y + Math.sin(a) * spread, Math.max(1.5, 3 * p.scale), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
       }
     }
   }
@@ -399,9 +526,32 @@ export class Renderer {
     const cx = FIELD.width / 2;
     const cy = 512 + Math.sin(time * 2.2) * 2 + state.vspeed * 0.4;
     const bank = state.steer * 0.38;
+    // The plane's shadow on the ground far below: it shrinks and fades as
+    // the plane climbs, and it grounds the landing.
+    const shadowW = 130 * Math.max(0.25, 1 - state.alt / 380);
+    ctx.fillStyle = 'rgba(10, 8, 26, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx + state.x * 1.2, 700, shadowW, shadowW * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Wingtip contrails: short fading streaks trailing behind the wings,
+    // a little longer at high speed. They stay short on screen so they read
+    // as exhaust trails, never as struts.
+    const trailLen = 26 + state.speed * 0.22;
+    const wobble = Math.sin(time * 3) * 2;
+    for (const side of [-1, 1]) {
+      for (let seg = 0; seg < 3; seg += 1) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 - seg * 0.12})`;
+        ctx.lineWidth = 3 - seg;
+        ctx.beginPath();
+        ctx.moveTo(cx + side * (104 - seg * 3), cy + 20 + seg * (trailLen / 3));
+        ctx.lineTo(cx + side * (104 - (seg + 1) * 3), cy + 20 + (seg + 1) * (trailLen / 3) + wobble * 0.3);
+        ctx.stroke();
+      }
+    }
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(bank);
+    ctx.scale(1.22, 1.22);
     // Wings, seen from behind.
     ctx.fillStyle = PALETTE.planeBody;
     ctx.beginPath();
@@ -484,13 +634,15 @@ export class Renderer {
       ctx.fill();
     };
     // Left: instruments.
-    panel(18, 16, 300, 74);
+    panel(18, 16, 300, 108);
     ctx.fillStyle = PALETTE.hudText;
     ctx.textAlign = 'left';
     ctx.fillText(`ALT  ${altFt.toLocaleString()} ft`, 32, 40);
-    ctx.fillText(`SPD  ${spdKt} kt`, 32, 64);
+    ctx.fillText(`SPD  ${spdKt} kt`, 32, 62);
     const hdgLabel = hdg === 90 ? 'E' : hdg < 90 ? 'NE' : hdg > 90 && hdg < 180 ? 'SE' : hdg === 180 ? 'S' : '—';
-    ctx.fillText(`HDG  ${String(hdg).padStart(3, '0')}° ${hdgLabel}`, 32, 86 - 4);
+    ctx.fillText(`HDG  ${String(hdg).padStart(3, '0')}° ${hdgLabel}`, 32, 84);
+    const vs = Math.round(s.vspeed * 3.281);
+    ctx.fillText(`V/S  ${vs >= 0 ? '+' : ''}${vs} ft/min`, 32, 106);
     // Compass strip across the top centre.
     ctx.fillStyle = PALETTE.hudText;
     ctx.textAlign = 'center';
@@ -512,14 +664,16 @@ export class Renderer {
     ctx.lineTo(646, 60);
     ctx.closePath();
     ctx.fill();
-    // Right: score and rings.
-    panel(962, 16, 300, 74);
+    // Right: score, rings and the distance to the next ring.
+    panel(962, 16, 300, 96);
     ctx.fillStyle = PALETTE.hudText;
     ctx.textAlign = 'right';
     ctx.font = '700 20px system-ui, sans-serif';
     ctx.fillText(`${s.score.toLocaleString()} pts`, 1248, 44);
     ctx.font = '600 15px system-ui, sans-serif';
     ctx.fillText(`Rings  ${s.ringsHit} / ${RINGS.length}`, 1248, 68);
+    const nextRing = s.nextRing < RINGS.length ? RINGS[s.nextRing] : null;
+    ctx.fillText(nextRing ? `Next ring  ${Math.max(0, Math.round(nextRing.dist - s.dist)).toLocaleString()} m` : 'Runway ahead', 1248, 90);
     ctx.textAlign = 'left';
     // Bottom left: throttle bar.
     panel(18, 630, 240, 58);
@@ -632,6 +786,15 @@ export class Renderer {
   }
 
   drawLanded(ctx, state, best) {
+    // Dust kicked up around the touchdown, fixed puffs so the frame is
+    // the same every time the scene is staged.
+    ctx.fillStyle = PALETTE.dust;
+    const dust = [[-70, 560, 26], [70, 566, 30], [-120, 590, 20], [120, 596, 22], [-40, 620, 34], [50, 626, 28], [-150, 640, 16], [150, 646, 18]];
+    for (const [dx, dy, r] of dust) {
+      ctx.beginPath();
+      ctx.ellipse(640 + dx, dy, r, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = 'rgba(10, 8, 26, 0.55)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     ctx.textAlign = 'center';
