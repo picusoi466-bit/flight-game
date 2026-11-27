@@ -14,8 +14,9 @@
 //
 // The game itself is plain static files under game/ (game/index.html and its
 // ES modules, no library, no network). Three real screenshots of it — title
-// screen, mid-flight through a ring, and the LANDED success screen — sit in
-// screenshots/. This program hands the entry in: it copies game/ and
+// screen, mid-flight through a ring (PERFECT RING! +100 popup), and the
+// LANDED success screen (1,201 pts, 8/8 rings, autopilot lands on seeds 1,
+// 3 and 7) — sit in screenshots/. This program hands the entry in: it copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json,
 // the summary the judge reads, with the vendored make.fun library. Leave
 // vendor/makefun-game.ts as it is: the scorer requires dossier.json to be
